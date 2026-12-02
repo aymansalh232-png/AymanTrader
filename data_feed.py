@@ -14,21 +14,14 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
     ProtoOAAccountAuthReq,
     ProtoOAAccountAuthRes,
     ProtoOAErrorRes,
+    ProtoHeartbeatEvent,
 )
 
-
-# =========================================================
-# SETTINGS
-# =========================================================
 
 CLIENT_ID = os.getenv("CTRADER_CLIENT_ID")
 CLIENT_SECRET = os.getenv("CTRADER_CLIENT_SECRET")
 ACCESS_TOKEN = os.getenv("CTRADER_ACCESS_TOKEN")
 
-
-# =========================================================
-# CHECK SECRETS
-# =========================================================
 
 if not CLIENT_ID:
     raise RuntimeError("CTRADER_CLIENT_ID is missing")
@@ -40,10 +33,6 @@ if not ACCESS_TOKEN:
     raise RuntimeError("CTRADER_ACCESS_TOKEN is missing")
 
 
-# =========================================================
-# CLIENT
-# =========================================================
-
 client = Client(
     EndPoints.PROTOBUF_LIVE_HOST,
     EndPoints.PROTOBUF_PORT,
@@ -51,9 +40,8 @@ client = Client(
 )
 
 
-# =========================================================
-# ERROR
-# =========================================================
+account_id = None
+
 
 def on_error(error):
 
@@ -66,17 +54,9 @@ def on_error(error):
     reactor.stop()
 
 
-# =========================================================
-# CONNECTED
-# =========================================================
-
-def connected(client):
+def send_application_auth():
 
     print("")
-    print("==========================================")
-    print("CONNECTED TO CTRADER")
-    print("==========================================")
-
     print("Authorizing application...")
 
     request = ProtoOAApplicationAuthReq()
@@ -88,9 +68,55 @@ def connected(client):
     deferred.addErrback(on_error)
 
 
-# =========================================================
-# DISCONNECTED
-# =========================================================
+def send_account_list():
+
+    print("")
+    print("Requesting authorized accounts...")
+
+    request = ProtoOAGetAccountListByAccessTokenReq()
+
+    request.accessToken = ACCESS_TOKEN
+
+    deferred = client.send(request)
+    deferred.addErrback(on_error)
+
+
+def send_account_auth():
+
+    global account_id
+
+    print("")
+    print("Authorizing trading account...")
+    print("Account ID:", account_id)
+
+    request = ProtoOAAccountAuthReq()
+
+    request.ctidTraderAccountId = int(account_id)
+    request.accessToken = ACCESS_TOKEN
+
+    deferred = client.send(request)
+    deferred.addErrback(on_error)
+
+
+def send_heartbeat():
+
+    request = ProtoHeartbeatEvent()
+
+    deferred = client.send(request)
+    deferred.addErrback(on_error)
+
+    reactor.callLater(10, send_heartbeat)
+
+
+def connected(client):
+
+    print("")
+    print("==========================================")
+    print("CONNECTED TO CTRADER")
+    print("==========================================")
+
+    send_application_auth()
+
 
 def disconnected(client, reason):
 
@@ -99,47 +125,38 @@ def disconnected(client, reason):
     print("Reason:", reason)
 
 
-# =========================================================
-# MESSAGE RECEIVED
-# =========================================================
-
 def on_message(client, message):
+
+    global account_id
 
     payload = Protobuf.extract(message)
 
-    # -----------------------------------------------------
-    # APPLICATION AUTH SUCCESS
-    # -----------------------------------------------------
+    # -----------------------------------------
+    # APPLICATION AUTH
+    # -----------------------------------------
 
     if message.payloadType == ProtoOAApplicationAuthRes().payloadType:
 
         print("")
         print("OK: APPLICATION AUTHORIZED")
-        print("")
 
-        print("Requesting authorized accounts...")
-
-        request = ProtoOAGetAccountListByAccessTokenReq()
-        request.accessToken = ACCESS_TOKEN
-
-        deferred = client.send(request)
-        deferred.addErrback(on_error)
+        reactor.callLater(1, send_account_list)
 
         return
 
 
-    # -----------------------------------------------------
+    # -----------------------------------------
     # ACCOUNT LIST
-    # -----------------------------------------------------
+    # -----------------------------------------
 
     if message.payloadType == ProtoOAGetAccountListByAccessTokenRes().payloadType:
+
+        accounts = payload.ctidTraderAccount
 
         print("")
         print("==========================================")
         print("AUTHORIZED ACCOUNTS")
         print("==========================================")
-
-        accounts = payload.ctidTraderAccount
 
         if len(accounts) == 0:
 
@@ -148,29 +165,18 @@ def on_message(client, message):
             reactor.stop()
             return
 
-        account = accounts[0]
-
-        account_id = account.ctidTraderAccountId
+        account_id = accounts[0].ctidTraderAccountId
 
         print("Account ID:", account_id)
 
-        print("")
-        print("Authorizing trading account...")
-
-        request = ProtoOAAccountAuthReq()
-
-        request.ctidTraderAccountId = account_id
-        request.accessToken = ACCESS_TOKEN
-
-        deferred = client.send(request)
-        deferred.addErrback(on_error)
+        reactor.callLater(1, send_account_auth)
 
         return
 
 
-    # -----------------------------------------------------
-    # ACCOUNT AUTH SUCCESS
-    # -----------------------------------------------------
+    # -----------------------------------------
+    # ACCOUNT AUTH
+    # -----------------------------------------
 
     if message.payloadType == ProtoOAAccountAuthRes().payloadType:
 
@@ -187,16 +193,16 @@ def on_message(client, message):
         print("******************************************")
 
         print("")
-        print("Next step: EUR/USD MARKET DATA")
+        print("EUR/USD DATA CONNECTION READY")
 
-        reactor.stop()
+        reactor.callLater(1, send_heartbeat)
 
         return
 
 
-    # -----------------------------------------------------
-    # CTRADER API ERROR
-    # -----------------------------------------------------
+    # -----------------------------------------
+    # ERROR
+    # -----------------------------------------
 
     if message.payloadType == ProtoOAErrorRes().payloadType:
 
@@ -215,18 +221,10 @@ def on_message(client, message):
         return
 
 
-# =========================================================
-# CALLBACKS
-# =========================================================
-
 client.setConnectedCallback(connected)
 client.setDisconnectedCallback(disconnected)
 client.setMessageReceivedCallback(on_message)
 
-
-# =========================================================
-# START
-# =========================================================
 
 print("")
 print("==========================================")
