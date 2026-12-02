@@ -305,14 +305,21 @@ def on_message(client, message):
                 symbol.symbolId
             )
 
-            normalized = name.upper().replace("/", "").replace("_", "")
+            normalized = (
+                name.upper()
+                .replace("/", "")
+                .replace("_", "")
+            )
 
-            if normalized in [
-                "EURUSD",
-                "EURUSD.PRO",
-                "EURUSD.C",
-                "EURUSDN",
-            ] or normalized.startswith("EURUSD"):
+            if (
+                normalized in [
+                    "EURUSD",
+                    "EURUSD.PRO",
+                    "EURUSD.C",
+                    "EURUSDN",
+                ]
+                or normalized.startswith("EURUSD")
+            ):
 
                 eurusd_symbol_id = symbol.symbolId
                 found = True
@@ -402,17 +409,6 @@ def on_message(client, message):
 
 
 # =========================================================
-# CALLBACKS
-# =========================================================
-
-client.setConnectedCallback(connected)
-
-client.setDisconnectedCallback(disconnected)
-
-client.setMessageReceivedCallback(on_message)
-
-
-# =========================================================
 # DISCONNECTED
 # =========================================================
 
@@ -424,6 +420,17 @@ def disconnected(client, reason):
     print("==========================================")
 
     print("Reason:", reason)
+
+
+# =========================================================
+# CALLBACKS
+# =========================================================
+
+client.setConnectedCallback(connected)
+
+client.setDisconnectedCallback(disconnected)
+
+client.setMessageReceivedCallback(on_message)
 
 
 # =========================================================
