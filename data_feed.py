@@ -8,6 +8,7 @@ from ctrader_open_api import Protobuf
 
 from ctrader_open_api.messages.OpenApiCommonMessages_pb2 import (
     ProtoHeartbeatEvent,
+    ProtoErrorRes,
 )
 
 from ctrader_open_api.messages.OpenApiMessages_pb2 import (
@@ -17,7 +18,10 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
     ProtoOAGetAccountListByAccessTokenRes,
     ProtoOAAccountAuthReq,
     ProtoOAAccountAuthRes,
-    ProtoOAErrorRes,
+    ProtoOASymbolsListReq,
+    ProtoOASymbolsListRes,
+    ProtoOASubscribeSpotsReq,
+    ProtoOASpotEvent,
 )
 
 
@@ -28,6 +32,9 @@ from ctrader_open_api.messages.OpenApiMessages_pb2 import (
 CLIENT_ID = os.getenv("CTRADER_CLIENT_ID")
 CLIENT_SECRET = os.getenv("CTRADER_CLIENT_SECRET")
 ACCESS_TOKEN = os.getenv("CTRADER_ACCESS_TOKEN")
+
+HOST = EndPoints.PROTOBUF_DEMO_HOST
+PORT = EndPoints.PROTOBUF_PORT
 
 
 # =========================================================
@@ -42,17 +49,6 @@ if not CLIENT_SECRET:
 
 if not ACCESS_TOKEN:
     raise RuntimeError("CTRADER_ACCESS_TOKEN is missing")
-
-
-# =========================================================
-# IMPORTANT
-# =========================================================
-# الحساب Demo
-# لذلك نستخدم DEMO endpoint
-# =========================================================
-
-HOST = EndPoints.PROTOBUF_DEMO_HOST
-PORT = EndPoints.PROTOBUF_PORT
 
 
 # =========================================================
@@ -71,7 +67,7 @@ client = Client(
 # =========================================================
 
 account_id = None
-authenticated = False
+eurusd_symbol_id = None
 
 
 # =========================================================
@@ -82,9 +78,8 @@ def on_error(error):
 
     print("")
     print("==========================================")
-    print("CTRADER CONNECTION ERROR")
+    print("CTRADER ERROR")
     print("==========================================")
-
     print(error)
 
     try:
@@ -112,30 +107,15 @@ def connected(client):
     request.clientId = CLIENT_ID
     request.clientSecret = CLIENT_SECRET
 
-    deferred = client.send(request)
-
-    deferred.addErrback(on_error)
-
-
-# =========================================================
-# DISCONNECTED
-# =========================================================
-
-def disconnected(client, reason):
-
-    print("")
-    print("==========================================")
-    print("DISCONNECTED FROM CTRADER")
-    print("==========================================")
-
-    print("Reason:", reason)
+    d = client.send(request)
+    d.addErrback(on_error)
 
 
 # =========================================================
-# GET ACCOUNT LIST
+# GET ACCOUNTS
 # =========================================================
 
-def get_account_list():
+def get_accounts():
 
     print("")
     print("Requesting authorized accounts...")
@@ -144,9 +124,8 @@ def get_account_list():
 
     request.accessToken = ACCESS_TOKEN
 
-    deferred = client.send(request)
-
-    deferred.addErrback(on_error)
+    d = client.send(request)
+    d.addErrback(on_error)
 
 
 # =========================================================
@@ -157,7 +136,6 @@ def authorize_account():
 
     print("")
     print("Authorizing trading account...")
-
     print("Account ID:", account_id)
 
     request = ProtoOAAccountAuthReq()
@@ -165,27 +143,56 @@ def authorize_account():
     request.ctidTraderAccountId = int(account_id)
     request.accessToken = ACCESS_TOKEN
 
-    deferred = client.send(request)
-
-    deferred.addErrback(on_error)
+    d = client.send(request)
+    d.addErrback(on_error)
 
 
 # =========================================================
-# HEARTBEAT
+# REQUEST SYMBOLS
 # =========================================================
 
-def heartbeat():
+def request_symbols():
 
-    if not authenticated:
-        return
+    print("")
+    print("Requesting symbols...")
 
-    request = ProtoHeartbeatEvent()
+    request = ProtoOASymbolsListReq()
 
-    deferred = client.send(request)
+    request.ctidTraderAccountId = int(account_id)
+    request.includeArchivedSymbols = False
 
-    deferred.addErrback(on_error)
+    d = client.send(request)
+    d.addErrback(on_error)
 
-    reactor.callLater(10, heartbeat)
+
+# =========================================================
+# SUBSCRIBE EUR/USD
+# =========================================================
+
+def subscribe_eurusd():
+
+    global eurusd_symbol_id
+
+    print("")
+    print("==========================================")
+    print("EUR/USD SYMBOL FOUND")
+    print("==========================================")
+
+    print("Symbol ID:", eurusd_symbol_id)
+
+    print("")
+    print("Subscribing to EUR/USD prices...")
+
+    request = ProtoOASubscribeSpotsReq()
+
+    request.ctidTraderAccountId = int(account_id)
+
+    request.symbolId.append(int(eurusd_symbol_id))
+
+    request.subscribeToSpotTimestamp = True
+
+    d = client.send(request)
+    d.addErrback(on_error)
 
 
 # =========================================================
@@ -195,7 +202,7 @@ def heartbeat():
 def on_message(client, message):
 
     global account_id
-    global authenticated
+    global eurusd_symbol_id
 
     payload = Protobuf.extract(message)
 
@@ -211,8 +218,7 @@ def on_message(client, message):
         print("OK: APPLICATION AUTHORIZED")
         print("==========================================")
 
-        # انتظر قليلاً قبل الطلب التالي
-        reactor.callLater(1, get_account_list)
+        reactor.callLater(1, get_accounts)
 
         return
 
@@ -235,14 +241,12 @@ def on_message(client, message):
             print("NO AUTHORIZED ACCOUNTS FOUND")
 
             reactor.stop()
-
             return
 
         account_id = accounts[0].ctidTraderAccountId
 
         print("Account ID:", account_id)
 
-        # ننتظر ثانية قبل AccountAuth
         reactor.callLater(1, authorize_account)
 
         return
@@ -254,8 +258,6 @@ def on_message(client, message):
 
     if message.payloadType == ProtoOAAccountAuthRes().payloadType:
 
-        authenticated = True
-
         print("")
         print("==========================================")
         print("ACCOUNT AUTHORIZED")
@@ -264,26 +266,127 @@ def on_message(client, message):
         print("Account ID:", payload.ctidTraderAccountId)
 
         print("")
-        print("******************************************")
-        print("CTRADER CONNECTION SUCCESS")
-        print("******************************************")
+        print("Requesting EUR/USD symbol...")
 
-        print("")
-        print("DEMO ACCOUNT READY")
-
-        print("")
-        print("Starting heartbeat...")
-
-        heartbeat()
+        reactor.callLater(1, request_symbols)
 
         return
 
 
     # =====================================================
-    # API ERROR
+    # SYMBOL LIST
     # =====================================================
 
-    if message.payloadType == ProtoOAErrorRes().payloadType:
+    if message.payloadType == ProtoOASymbolsListRes().payloadType:
+
+        print("")
+        print("Searching for EUR/USD...")
+
+        symbols = payload.symbol
+
+        found = False
+
+        for symbol in symbols:
+
+            name = ""
+
+            if hasattr(symbol, "symbolName"):
+                name = symbol.symbolName
+
+            if hasattr(symbol, "description"):
+
+                if not name:
+                    name = symbol.description
+
+            print(
+                "Symbol:",
+                name,
+                "| ID:",
+                symbol.symbolId
+            )
+
+            normalized = name.upper().replace("/", "").replace("_", "")
+
+            if normalized in [
+                "EURUSD",
+                "EURUSD.PRO",
+                "EURUSD.C",
+                "EURUSDN",
+            ] or normalized.startswith("EURUSD"):
+
+                eurusd_symbol_id = symbol.symbolId
+                found = True
+
+                break
+
+        if not found:
+
+            print("")
+            print("EUR/USD WAS NOT FOUND")
+
+            print("")
+            print("Available symbols were printed above.")
+
+            reactor.stop()
+
+            return
+
+        reactor.callLater(1, subscribe_eurusd)
+
+        return
+
+
+    # =====================================================
+    # SPOT EVENT
+    # =====================================================
+
+    if message.payloadType == ProtoOASpotEvent().payloadType:
+
+        bid = None
+        ask = None
+
+        if payload.HasField("bid"):
+            bid = payload.bid / 100000
+
+        if payload.HasField("ask"):
+            ask = payload.ask / 100000
+
+        print("")
+        print("==========================================")
+        print("EUR/USD LIVE PRICE")
+        print("==========================================")
+
+        print("Symbol ID:", payload.symbolId)
+
+        print("Bid:", bid)
+
+        print("Ask:", ask)
+
+        if bid is not None and ask is not None:
+
+            spread = ask - bid
+
+            print("Spread:", spread)
+
+        print("Timestamp:", payload.timestamp)
+
+        return
+
+
+    # =====================================================
+    # HEARTBEAT
+    # =====================================================
+
+    if message.payloadType == ProtoHeartbeatEvent().payloadType:
+
+        return
+
+
+    # =====================================================
+    # ERROR
+    # =====================================================
+
+    if message.payloadType == ProtoErrorRes().payloadType:
 
         print("")
         print("==========================================")
@@ -294,8 +397,6 @@ def on_message(client, message):
 
         if hasattr(payload, "description"):
             print("Description:", payload.description)
-
-        reactor.stop()
 
         return
 
@@ -309,6 +410,20 @@ client.setConnectedCallback(connected)
 client.setDisconnectedCallback(disconnected)
 
 client.setMessageReceivedCallback(on_message)
+
+
+# =========================================================
+# DISCONNECTED
+# =========================================================
+
+def disconnected(client, reason):
+
+    print("")
+    print("==========================================")
+    print("DISCONNECTED FROM CTRADER")
+    print("==========================================")
+
+    print("Reason:", reason)
 
 
 # =========================================================
