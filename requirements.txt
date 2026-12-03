@@ -1,3 +1,0 @@
-ctrader-open-api
-twisted
-protobuf
