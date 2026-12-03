@@ -43,50 +43,49 @@ MAX_CANDLES = 100
 account_id = None
 eurusd_symbol_id = None
 
+pending_history = []
+
 
 timeframes = {
     "1M": {
         "minutes": 1,
         "period": 1,
+        "candles": deque(maxlen=MAX_CANDLES),
         "current": None,
         "open": None,
         "high": None,
         "low": None,
         "close": None,
-        "candles": deque(maxlen=MAX_CANDLES),
     },
-
     "5M": {
         "minutes": 5,
         "period": 5,
+        "candles": deque(maxlen=MAX_CANDLES),
         "current": None,
         "open": None,
         "high": None,
         "low": None,
         "close": None,
-        "candles": deque(maxlen=MAX_CANDLES),
     },
-
     "15M": {
         "minutes": 15,
         "period": 15,
+        "candles": deque(maxlen=MAX_CANDLES),
         "current": None,
         "open": None,
         "high": None,
         "low": None,
         "close": None,
-        "candles": deque(maxlen=MAX_CANDLES),
     },
-
     "1H": {
         "minutes": 60,
         "period": 60,
+        "candles": deque(maxlen=MAX_CANDLES),
         "current": None,
         "open": None,
         "high": None,
         "low": None,
         "close": None,
-        "candles": deque(maxlen=MAX_CANDLES),
     },
 }
 
@@ -112,11 +111,14 @@ def calculate_ema(values, period):
 
     multiplier = 2 / (period + 1)
 
-    ema = sum(values[:period]) / period
+    ema = sum(
+        values[:period]
+    ) / period
 
     for price in values[period:]:
         ema = (
-            (price - ema) * multiplier
+            (price - ema) *
+            multiplier
         ) + ema
 
     return ema
@@ -137,25 +139,28 @@ def calculate_atr(candles, period=14):
         previous_close = previous["close"]
 
         tr1 = high - low
-        tr2 = abs(high - previous_close)
-        tr3 = abs(low - previous_close)
-
-        true_range = max(
-            tr1,
-            tr2,
-            tr3
+        tr2 = abs(
+            high - previous_close
+        )
+        tr3 = abs(
+            low - previous_close
         )
 
         true_ranges.append(
-            true_range
+            max(
+                tr1,
+                tr2,
+                tr3
+            )
         )
 
     if len(true_ranges) < period:
         return None
 
     return (
-        sum(true_ranges[-period:])
-        / period
+        sum(
+            true_ranges[-period:]
+        ) / period
     )
 
 
@@ -326,6 +331,7 @@ def update_timeframe(name, price, dt):
         return
 
     if period_time == data["current"]:
+
         if price > data["high"]:
             data["high"] = price
 
@@ -446,9 +452,7 @@ def get_accounts():
         ProtoOAGetAccountListByAccessTokenReq()
     )
 
-    request.accessToken = (
-        ACCESS_TOKEN
-    )
+    request.accessToken = ACCESS_TOKEN
 
     print("")
     print(
@@ -473,9 +477,7 @@ def authorize_account():
         account_id
     )
 
-    request.accessToken = (
-        ACCESS_TOKEN
-    )
+    request.accessToken = ACCESS_TOKEN
 
     print("")
     print(
@@ -520,76 +522,66 @@ def request_symbols():
 
 
 def request_historical_candles():
+    global pending_history
+
+    pending_history = [
+        "1M",
+        "5M",
+        "15M",
+        "1H",
+    ]
+
     print("")
     print("==========================================")
     print("REQUESTING HISTORICAL CANDLES")
     print("==========================================")
 
-    for name in [
-        "1M",
-        "5M",
-        "15M",
-        "1H",
-    ]:
+    request_next_history()
 
-        data = timeframes[name]
 
-        request = (
-            ProtoOAGetTrendbarsReq()
-        )
+def request_next_history():
+    global pending_history
 
-        request.ctidTraderAccountId = int(
-            account_id
-        )
-
-        request.symbolId = int(
-            eurusd_symbol_id
-        )
-
-        request.period = data["period"]
-
-        request.toTimestamp = int(
-            time.time() * 1000
-        )
-
-        request.count = 100
-
+    if len(pending_history) == 0:
         print("")
-        print(
-            "Requesting:",
-            name,
-            "100 candles"
-        )
+        print("==========================================")
+        print("HISTORICAL REQUESTS COMPLETE")
+        print("==========================================")
 
-        deferred = client.send(
-            request
-        )
+        subscribe_eurusd()
 
-        deferred.addErrback(
-            on_error
-        )
+        return
 
+    name = pending_history.pop(0)
 
-def subscribe_eurusd():
+    data = timeframes[name]
+
     request = (
-        ProtoOASubscribeSpotsReq()
+        ProtoOAGetTrendbarsReq()
     )
 
     request.ctidTraderAccountId = int(
         account_id
     )
 
-    request.symbolId.append(
-        int(eurusd_symbol_id)
+    request.symbolId = int(
+        eurusd_symbol_id
     )
 
-    request.subscribeToSpotTimestamp = True
+    request.period = data["period"]
+
+    request.toTimestamp = int(
+        time.time() * 1000
+    )
+
+    request.count = 100
 
     print("")
-    print("==========================================")
-    print("SUBSCRIBING TO EUR/USD SPOT")
-    print("Symbol ID:", eurusd_symbol_id)
-    print("==========================================")
+    print(
+        "Requesting:",
+        name,
+        "100 candles"
+    )
 
     deferred = client.send(
         request
@@ -597,29 +589,44 @@ def subscribe_eurusd():
 
     deferred.addErrback(
         on_error
-        )
-    def decode_trendbar(bar):
+    )
+
+
+def decode_trendbar(bar):
     try:
-        low = float(bar.low) / 100000
+        low = (
+            float(bar.low)
+            / 100000
+        )
 
         open_price = (
             low +
-            (float(bar.deltaOpen) / 100000)
+            (
+                float(bar.deltaOpen)
+                / 100000
+            )
         )
 
         close_price = (
             low +
-            (float(bar.deltaClose) / 100000)
+            (
+                float(bar.deltaClose)
+                / 100000
+            )
         )
 
         high_price = (
             low +
-            (float(bar.deltaHigh) / 100000)
+            (
+                float(bar.deltaHigh)
+                / 100000
+            )
         )
 
         timestamp = (
-            float(bar.utcTimestampInMinutes)
-            * 60
+            float(
+                bar.utcTimestampInMinutes
+            ) * 60
         )
 
         dt = datetime.fromtimestamp(
@@ -644,10 +651,9 @@ def subscribe_eurusd():
         print(
             repr(e)
         )
+
         return None
-
-
-def store_historical_candles(
+        def store_historical_candles(
     name,
     trendbars
 ):
@@ -689,7 +695,7 @@ def store_historical_candles(
         len(data["candles"])
     )
 
-    if data["candles"]:
+    if len(data["candles"]) > 0:
         print(
             "First:",
             data["candles"][0]["time"]
@@ -839,6 +845,8 @@ def on_message(client, message):
                         eurusd_symbol_id
                     )
 
+                    break
+
             if (
                 eurusd_symbol_id
                 is None
@@ -850,8 +858,6 @@ def on_message(client, message):
 
             request_historical_candles()
 
-            subscribe_eurusd()
-
         elif (
             payload_type ==
             ProtoOAGetTrendbarsRes().payloadType
@@ -862,6 +868,24 @@ def on_message(client, message):
                 )
             )
 
+            if len(
+                pending_history
+            ) == 3:
+                name = "1M"
+
+            elif len(
+                pending_history
+            ) == 2:
+                name = "5M"
+
+            elif len(
+                pending_history
+            ) == 1:
+                name = "15M"
+
+            else:
+                name = "1H"
+
             print("")
             print("==========================================")
             print(
@@ -869,37 +893,24 @@ def on_message(client, message):
             )
             print("==========================================")
 
-            count = len(
-                payload.trendbar
+            print(
+                "Timeframe:",
+                name
             )
 
             print(
                 "Candles received:",
-                count
-            )
-
-            if count == 0:
-                print(
-                    "NO HISTORICAL CANDLES"
-                )
-                return
-
-            matched_name = None
-
-            for name in [
-                "1M",
-                "5M",
-                "15M",
-                "1H",
-            ]:
-                matched_name = name
-                break
-
-            if matched_name is not None:
-                store_historical_candles(
-                    matched_name,
+                len(
                     payload.trendbar
                 )
+            )
+
+            store_historical_candles(
+                name,
+                payload.trendbar
+            )
+
+            request_next_history()
 
         elif (
             payload_type ==
@@ -938,7 +949,8 @@ def on_message(client, message):
                 )
             else:
                 timestamp = int(
-                    time.time() * 1000
+                    time.time() *
+                    1000
                 )
 
             if (
@@ -1027,9 +1039,11 @@ def on_message(client, message):
 
     except Exception as e:
         print("")
+        print("==========================================")
         print(
             "MESSAGE HANDLER ERROR"
         )
+        print("==========================================")
         print(
             repr(e)
         )
