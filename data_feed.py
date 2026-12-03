@@ -1,4 +1,7 @@
 import os
+import time
+from datetime import datetime
+
 from twisted.internet import reactor
 
 from ctrader_open_api import Client
@@ -69,6 +72,13 @@ client = Client(
 account_id = None
 eurusd_symbol_id = None
 
+current_minute = None
+
+candle_open = None
+candle_high = None
+candle_low = None
+candle_close = None
+
 
 # =========================================================
 # ERROR
@@ -80,6 +90,7 @@ def on_error(error):
     print("==========================================")
     print("CTRADER ERROR")
     print("==========================================")
+
     print(error)
 
     try:
@@ -136,6 +147,7 @@ def authorize_account():
 
     print("")
     print("Authorizing trading account...")
+
     print("Account ID:", account_id)
 
     request = ProtoOAAccountAuthReq()
@@ -187,12 +199,108 @@ def subscribe_eurusd():
 
     request.ctidTraderAccountId = int(account_id)
 
-    request.symbolId.append(int(eurusd_symbol_id))
+    request.symbolId.append(
+        int(eurusd_symbol_id)
+    )
 
     request.subscribeToSpotTimestamp = True
 
     d = client.send(request)
     d.addErrback(on_error)
+
+
+# =========================================================
+# PROCESS 1 MINUTE CANDLE
+# =========================================================
+
+def process_price(price, timestamp):
+
+    global current_minute
+
+    global candle_open
+    global candle_high
+    global candle_low
+    global candle_close
+
+
+    # -----------------------------------------------------
+    # CONVERT TIMESTAMP
+    # -----------------------------------------------------
+
+    dt = datetime.fromtimestamp(
+        timestamp / 1000
+    )
+
+    minute_key = dt.strftime(
+        "%Y-%m-%d %H:%M"
+    )
+
+
+    # -----------------------------------------------------
+    # FIRST PRICE
+    # -----------------------------------------------------
+
+    if current_minute is None:
+
+        current_minute = minute_key
+
+        candle_open = price
+        candle_high = price
+        candle_low = price
+        candle_close = price
+
+        return
+
+
+    # -----------------------------------------------------
+    # NEW MINUTE
+    # -----------------------------------------------------
+
+    if minute_key != current_minute:
+
+        print("")
+        print("==========================================")
+        print("1M CANDLE CLOSED")
+        print("==========================================")
+
+        print("Time:", current_minute)
+
+        print("Open :", candle_open)
+        print("High :", candle_high)
+        print("Low  :", candle_low)
+        print("Close:", candle_close)
+
+        print(
+            "Change:",
+            candle_close - candle_open
+        )
+
+
+        # -------------------------------------------------
+        # START NEW CANDLE
+        # -------------------------------------------------
+
+        current_minute = minute_key
+
+        candle_open = price
+        candle_high = price
+        candle_low = price
+        candle_close = price
+
+        return
+
+
+    # -----------------------------------------------------
+    # UPDATE CURRENT CANDLE
+    # -----------------------------------------------------
+
+    if price > candle_high:
+        candle_high = price
+
+    if price < candle_low:
+        candle_low = price
+
+    candle_close = price
 
 
 # =========================================================
@@ -218,7 +326,10 @@ def on_message(client, message):
         print("OK: APPLICATION AUTHORIZED")
         print("==========================================")
 
-        reactor.callLater(1, get_accounts)
+        reactor.callLater(
+            1,
+            get_accounts
+        )
 
         return
 
@@ -241,13 +352,20 @@ def on_message(client, message):
             print("NO AUTHORIZED ACCOUNTS FOUND")
 
             reactor.stop()
+
             return
 
         account_id = accounts[0].ctidTraderAccountId
 
-        print("Account ID:", account_id)
+        print(
+            "Account ID:",
+            account_id
+        )
 
-        reactor.callLater(1, authorize_account)
+        reactor.callLater(
+            1,
+            authorize_account
+        )
 
         return
 
@@ -263,12 +381,18 @@ def on_message(client, message):
         print("ACCOUNT AUTHORIZED")
         print("==========================================")
 
-        print("Account ID:", payload.ctidTraderAccountId)
+        print(
+            "Account ID:",
+            payload.ctidTraderAccountId
+        )
 
         print("")
         print("Requesting EUR/USD symbol...")
 
-        reactor.callLater(1, request_symbols)
+        reactor.callLater(
+            1,
+            request_symbols
+        )
 
         return
 
@@ -290,55 +414,55 @@ def on_message(client, message):
 
             name = ""
 
-            if hasattr(symbol, "symbolName"):
+            if hasattr(
+                symbol,
+                "symbolName"
+            ):
+
                 name = symbol.symbolName
 
-            if hasattr(symbol, "description"):
+            if hasattr(
+                symbol,
+                "description"
+            ):
 
                 if not name:
+
                     name = symbol.description
 
-            print(
-                "Symbol:",
-                name,
-                "| ID:",
-                symbol.symbolId
-            )
-
             normalized = (
-                name.upper()
+                name
+                .upper()
                 .replace("/", "")
                 .replace("_", "")
             )
 
             if (
-                normalized in [
-                    "EURUSD",
-                    "EURUSD.PRO",
-                    "EURUSD.C",
-                    "EURUSDN",
-                ]
+                normalized == "EURUSD"
                 or normalized.startswith("EURUSD")
             ):
 
                 eurusd_symbol_id = symbol.symbolId
+
                 found = True
 
                 break
+
 
         if not found:
 
             print("")
             print("EUR/USD WAS NOT FOUND")
 
-            print("")
-            print("Available symbols were printed above.")
-
             reactor.stop()
 
             return
 
-        reactor.callLater(1, subscribe_eurusd)
+
+        reactor.callLater(
+            1,
+            subscribe_eurusd
+        )
 
         return
 
@@ -352,30 +476,54 @@ def on_message(client, message):
         bid = None
         ask = None
 
+
         if payload.HasField("bid"):
+
             bid = payload.bid / 100000
 
+
         if payload.HasField("ask"):
+
             ask = payload.ask / 100000
 
-        print("")
-        print("==========================================")
-        print("EUR/USD LIVE PRICE")
-        print("==========================================")
 
-        print("Symbol ID:", payload.symbolId)
+        if bid is None:
 
-        print("Bid:", bid)
+            return
 
-        print("Ask:", ask)
 
-        if bid is not None and ask is not None:
+        # -------------------------------------------------
+        # MID PRICE
+        # -------------------------------------------------
 
-            spread = ask - bid
+        if ask is not None:
 
-            print("Spread:", spread)
+            price = (
+                bid + ask
+            ) / 2
 
-        print("Timestamp:", payload.timestamp)
+        else:
+
+            price = bid
+
+
+        timestamp = payload.timestamp
+
+        if timestamp == 0:
+
+            timestamp = int(
+                time.time() * 1000
+            )
+
+
+        # -------------------------------------------------
+        # PROCESS CANDLE
+        # -------------------------------------------------
+
+        process_price(
+            price,
+            timestamp
+        )
 
         return
 
@@ -400,10 +548,20 @@ def on_message(client, message):
         print("CTRADER API ERROR")
         print("==========================================")
 
-        print("Error code:", payload.errorCode)
+        print(
+            "Error code:",
+            payload.errorCode
+        )
 
-        if hasattr(payload, "description"):
-            print("Description:", payload.description)
+        if hasattr(
+            payload,
+            "description"
+        ):
+
+            print(
+                "Description:",
+                payload.description
+            )
 
         return
 
@@ -426,11 +584,17 @@ def disconnected(client, reason):
 # CALLBACKS
 # =========================================================
 
-client.setConnectedCallback(connected)
+client.setConnectedCallback(
+    connected
+)
 
-client.setDisconnectedCallback(disconnected)
+client.setDisconnectedCallback(
+    disconnected
+)
 
-client.setMessageReceivedCallback(on_message)
+client.setMessageReceivedCallback(
+    on_message
+)
 
 
 # =========================================================
