@@ -89,6 +89,14 @@ client = Client(
 )
 
 
+def on_error(failure):
+    print("")
+    print("==========================================")
+    print("CTRADER CONNECTION ERROR")
+    print("==========================================")
+    print(failure)
+
+
 def save_candle(name):
     data = timeframes[name]
 
@@ -190,7 +198,6 @@ def print_market_data(name):
     print("##########################################")
     print(name, "MARKET DATA")
     print("##########################################")
-
     print("Candles:", len(candles))
 
     if candles:
@@ -202,7 +209,6 @@ def print_market_data(name):
     print("EMA20:", ema20)
     print("EMA50:", ema50)
     print("ATR14:", atr14)
-
     print("##########################################")
 
 
@@ -322,7 +328,9 @@ def process_price(price, timestamp):
         print("TIMEFRAME ERROR")
         print("==========================================")
         print(repr(e))
-        def connected(client):
+
+
+def connected(client):
     print("")
     print("==========================================")
     print("CONNECTED TO CTRADER DEMO")
@@ -543,7 +551,9 @@ def on_message(client, message):
                 bid is not None
                 and ask is not None
             ):
-                price = (bid + ask) / 2
+                price = (
+                    bid + ask
+                ) / 2
 
             elif bid is not None:
                 price = bid
@@ -566,7 +576,6 @@ def on_message(client, message):
             print("==========================================")
             print("SPOT EVENT RECEIVED")
             print("==========================================")
-
             print("LIVE PRICE:", price)
             print("Bid:", bid)
             print("Ask:", ask)
@@ -607,14 +616,6 @@ def disconnected(client, reason):
     print("==========================================")
 
 
-def on_error(failure):
-    print("")
-    print("==========================================")
-    print("CTRADER CONNECTION ERROR")
-    print("==========================================")
-    print(failure)
-
-
 client.setConnectedCallback(
     connected
 )
@@ -627,15 +628,11 @@ client.setMessageReceivedCallback(
     on_message
 )
 
-
 print("")
 print("==========================================")
 print("AYMAN TRADER")
 print("==========================================")
-
-print(
-    "Starting cTrader DEMO connection..."
-)
+print("Starting cTrader DEMO connection...")
 
 client.startService()
 
