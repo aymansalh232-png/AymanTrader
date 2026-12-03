@@ -41,18 +41,54 @@ PORT = EndPoints.PROTOBUF_PORT
 
 
 # =========================================================
-# GLOBAL VARIABLES
+# GLOBALS
 # =========================================================
 
 account_id = None
 eurusd_symbol_id = None
 
-current_minute = None
 
-candle_open = None
-candle_high = None
-candle_low = None
-candle_close = None
+# =========================================================
+# TIMEFRAME DATA
+# =========================================================
+
+timeframes = {
+    "1M": {
+        "minutes": 1,
+        "current": None,
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": None,
+    },
+
+    "5M": {
+        "minutes": 5,
+        "current": None,
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": None,
+    },
+
+    "15M": {
+        "minutes": 15,
+        "current": None,
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": None,
+    },
+
+    "1H": {
+        "minutes": 60,
+        "current": None,
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": None,
+    },
+}
 
 
 # =========================================================
@@ -64,6 +100,160 @@ client = Client(
     PORT,
     TcpProtocol
 )
+
+
+# =========================================================
+# CREATE / UPDATE CANDLE
+# =========================================================
+
+def update_timeframe(name, price, dt):
+
+    data = timeframes[name]
+
+    minutes = data["minutes"]
+
+    # تحويل الوقت إلى بداية الفترة
+    total_minutes = (
+        dt.hour * 60 +
+        dt.minute
+    )
+
+    bucket = (
+        total_minutes // minutes
+    ) * minutes
+
+    period_time = (
+        f"{dt.year:04d}-"
+        f"{dt.month:02d}-"
+        f"{dt.day:02d} "
+        f"{bucket // 60:02d}:"
+        f"{bucket % 60:02d}"
+    )
+
+    # -----------------------------------------------------
+    # أول شمعة
+    # -----------------------------------------------------
+
+    if data["current"] is None:
+
+        data["current"] = period_time
+
+        data["open"] = price
+        data["high"] = price
+        data["low"] = price
+        data["close"] = price
+
+        print("")
+        print("------------------------------------------")
+        print(name, "CANDLE STARTED")
+        print("Time:", period_time)
+        print("Open:", price)
+        print("------------------------------------------")
+
+        return
+
+    # -----------------------------------------------------
+    # نفس الفترة
+    # -----------------------------------------------------
+
+    if period_time == data["current"]:
+
+        if price > data["high"]:
+            data["high"] = price
+
+        if price < data["low"]:
+            data["low"] = price
+
+        data["close"] = price
+
+        return
+
+    # -----------------------------------------------------
+    # فترة جديدة
+    # -----------------------------------------------------
+
+    print("")
+    print("==========================================")
+    print(name, "CANDLE CLOSED")
+    print("Time:", data["current"])
+    print("Open:", data["open"])
+    print("High:", data["high"])
+    print("Low:", data["low"])
+    print("Close:", data["close"])
+    print("==========================================")
+
+    # بدء شمعة جديدة
+
+    data["current"] = period_time
+
+    data["open"] = price
+    data["high"] = price
+    data["low"] = price
+    data["close"] = price
+
+    print("")
+    print(name, "CANDLE STARTED")
+    print("Time:", period_time)
+    print("Open:", price)
+
+
+# =========================================================
+# PROCESS PRICE
+# =========================================================
+
+def process_price(price, timestamp):
+
+    try:
+
+        if timestamp:
+
+            dt = datetime.fromtimestamp(
+                timestamp / 1000
+            )
+
+        else:
+
+            dt = datetime.now()
+
+        print("")
+        print("PRICE TIME:", dt.strftime(
+            "%Y-%m-%d %H:%M:%S"
+        ))
+
+        # تحديث جميع الفريمات
+
+        update_timeframe(
+            "1M",
+            price,
+            dt
+        )
+
+        update_timeframe(
+            "5M",
+            price,
+            dt
+        )
+
+        update_timeframe(
+            "15M",
+            price,
+            dt
+        )
+
+        update_timeframe(
+            "1H",
+            price,
+            dt
+        )
+
+    except Exception as e:
+
+        print("")
+        print("==========================================")
+        print("TIMEFRAME ERROR")
+        print("==========================================")
+
+        print(repr(e))
 
 
 # =========================================================
@@ -113,11 +303,10 @@ def get_accounts():
 
 def authorize_account():
 
-    global account_id
-
     request = ProtoOAAccountAuthReq()
 
     request.ctidTraderAccountId = int(account_id)
+
     request.accessToken = ACCESS_TOKEN
 
     print("")
@@ -175,119 +364,6 @@ def subscribe_eurusd():
 
 
 # =========================================================
-# PROCESS 1M CANDLE
-# =========================================================
-
-def process_price(price, timestamp):
-
-    global current_minute
-    global candle_open
-    global candle_high
-    global candle_low
-    global candle_close
-
-    try:
-
-        # -------------------------------------------------
-        # TIMESTAMP
-        # -------------------------------------------------
-
-        if timestamp:
-
-            dt = datetime.fromtimestamp(
-                timestamp / 1000
-            )
-
-        else:
-
-            dt = datetime.now()
-
-        minute_key = dt.strftime(
-            "%Y-%m-%d %H:%M"
-        )
-
-        # -------------------------------------------------
-        # FIRST CANDLE
-        # -------------------------------------------------
-
-        if current_minute is None:
-
-            current_minute = minute_key
-
-            candle_open = price
-            candle_high = price
-            candle_low = price
-            candle_close = price
-
-            print("")
-            print("==========================================")
-            print("1M CANDLE STARTED")
-            print("Time:", current_minute)
-            print("Open:", candle_open)
-            print("High:", candle_high)
-            print("Low:", candle_low)
-            print("Close:", candle_close)
-            print("==========================================")
-
-            return
-
-        # -------------------------------------------------
-        # SAME MINUTE
-        # -------------------------------------------------
-
-        if minute_key == current_minute:
-
-            if price > candle_high:
-                candle_high = price
-
-            if price < candle_low:
-                candle_low = price
-
-            candle_close = price
-
-        # -------------------------------------------------
-        # NEW MINUTE
-        # -------------------------------------------------
-
-        else:
-
-            print("")
-            print("==========================================")
-            print("1M CANDLE CLOSED")
-            print("Time:", current_minute)
-            print("Open:", candle_open)
-            print("High:", candle_high)
-            print("Low:", candle_low)
-            print("Close:", candle_close)
-            print("==========================================")
-
-            # Start new candle
-
-            current_minute = minute_key
-
-            candle_open = price
-            candle_high = price
-            candle_low = price
-            candle_close = price
-
-            print("")
-            print("==========================================")
-            print("1M CANDLE STARTED")
-            print("Time:", current_minute)
-            print("Open:", candle_open)
-            print("==========================================")
-
-
-    except Exception as e:
-
-        print("")
-        print("==========================================")
-        print("CANDLE ERROR")
-        print("==========================================")
-        print(repr(e))
-
-
-# =========================================================
 # MESSAGE RECEIVED
 # =========================================================
 
@@ -300,19 +376,13 @@ def on_message(client, message):
 
         payload_type = message.payloadType
 
-        print("")
-        print(
-            "MESSAGE RECEIVED | payloadType:",
-            payload_type
-        )
-
         # =================================================
         # APPLICATION AUTH
         # =================================================
 
         if (
-            payload_type
-            == ProtoOAApplicationAuthRes().payloadType
+            payload_type ==
+            ProtoOAApplicationAuthRes().payloadType
         ):
 
             print("")
@@ -327,8 +397,8 @@ def on_message(client, message):
         # =================================================
 
         elif (
-            payload_type
-            == ProtoOAGetAccountListByAccessTokenRes().payloadType
+            payload_type ==
+            ProtoOAGetAccountListByAccessTokenRes().payloadType
         ):
 
             payload = Protobuf.extract(message)
@@ -362,8 +432,8 @@ def on_message(client, message):
         # =================================================
 
         elif (
-            payload_type
-            == ProtoOAAccountAuthRes().payloadType
+            payload_type ==
+            ProtoOAAccountAuthRes().payloadType
         ):
 
             print("")
@@ -372,7 +442,6 @@ def on_message(client, message):
             print("Account ID:", account_id)
             print("==========================================")
 
-            print("")
             print("CTRADER CONNECTION SUCCESS")
             print("DEMO ACCOUNT READY")
 
@@ -383,8 +452,8 @@ def on_message(client, message):
         # =================================================
 
         elif (
-            payload_type
-            == ProtoOASymbolsListRes().payloadType
+            payload_type ==
+            ProtoOASymbolsListRes().payloadType
         ):
 
             payload = Protobuf.extract(message)
@@ -441,58 +510,26 @@ def on_message(client, message):
         # =================================================
 
         elif (
-            payload_type
-            == ProtoOASpotEvent().payloadType
+            payload_type ==
+            ProtoOASpotEvent().payloadType
         ):
 
             payload = Protobuf.extract(message)
 
-            print("")
-            print("==========================================")
-            print("SPOT EVENT RECEIVED")
-            print("==========================================")
-
             bid = None
             ask = None
-
-            # ------------------------------------------------
-            # BID
-            # ------------------------------------------------
 
             if payload.HasField("bid"):
 
                 bid = payload.bid / 100000
 
-                print(
-                    "Raw Bid:",
-                    payload.bid
-                )
-
-            # ------------------------------------------------
-            # ASK
-            # ------------------------------------------------
-
             if payload.HasField("ask"):
 
                 ask = payload.ask / 100000
 
-                print(
-                    "Raw Ask:",
-                    payload.ask
-                )
-
-            # ------------------------------------------------
-            # TIMESTAMP
-            # ------------------------------------------------
-
             if payload.HasField("timestamp"):
 
                 timestamp = payload.timestamp
-
-                print(
-                    "Raw Timestamp:",
-                    timestamp
-                )
 
             else:
 
@@ -509,7 +546,9 @@ def on_message(client, message):
                 and ask is not None
             ):
 
-                price = (bid + ask) / 2
+                price = (
+                    bid + ask
+                ) / 2
 
             elif bid is not None:
 
@@ -520,8 +559,6 @@ def on_message(client, message):
                 price = ask
 
             else:
-
-                print("NO BID/ASK")
 
                 return
 
@@ -541,15 +578,20 @@ def on_message(client, message):
                 spread = None
 
             print("")
+            print("==========================================")
+            print("SPOT EVENT RECEIVED")
+            print("==========================================")
+
+            print("Raw Bid:", payload.bid if payload.HasField("bid") else None)
+            print("Raw Ask:", payload.ask if payload.HasField("ask") else None)
+            print("Raw Timestamp:", timestamp)
+
             print("LIVE PRICE:", price)
             print("Bid:", bid)
             print("Ask:", ask)
             print("Spread:", spread)
-            print("Timestamp:", timestamp)
 
-            # ------------------------------------------------
-            # BUILD 1M CANDLE
-            # ------------------------------------------------
+            # بناء الفريمات
 
             process_price(
                 price,
@@ -561,19 +603,19 @@ def on_message(client, message):
         # =================================================
 
         elif (
-            payload_type
-            == ProtoHeartbeatEvent().payloadType
+            payload_type ==
+            ProtoHeartbeatEvent().payloadType
         ):
 
-            print("HEARTBEAT RECEIVED")
+            pass
 
         # =================================================
         # ERROR
         # =================================================
 
         elif (
-            payload_type
-            == ProtoErrorRes().payloadType
+            payload_type ==
+            ProtoErrorRes().payloadType
         ):
 
             payload = Protobuf.extract(message)
@@ -584,10 +626,6 @@ def on_message(client, message):
             print("==========================================")
 
             print(payload)
-
-        # =================================================
-        # OTHER
-        # =================================================
 
         else:
 
@@ -621,7 +659,7 @@ def disconnected(client, reason):
 
 
 # =========================================================
-# ERROR
+# ERROR HANDLER
 # =========================================================
 
 def on_error(failure):
