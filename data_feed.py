@@ -108,10 +108,15 @@ def calculate_ema(values, period):
 
     multiplier = 2 / (period + 1)
 
-    ema = sum(values[:period]) / period
+    ema = sum(
+        values[:period]
+    ) / period
 
     for price in values[period:]:
-        ema = ((price - ema) * multiplier) + ema
+        ema = (
+            (price - ema) *
+            multiplier
+        ) + ema
 
     return ema
 
@@ -131,25 +136,37 @@ def calculate_atr(candles, period=14):
         previous_close = previous["close"]
 
         tr1 = high - low
-        tr2 = abs(high - previous_close)
-        tr3 = abs(low - previous_close)
+        tr2 = abs(
+            high - previous_close
+        )
+        tr3 = abs(
+            low - previous_close
+        )
 
         true_ranges.append(
-            max(tr1, tr2, tr3)
+            max(
+                tr1,
+                tr2,
+                tr3
+            )
         )
 
     if len(true_ranges) < period:
         return None
 
-    return sum(
-        true_ranges[-period:]
-    ) / period
+    return (
+        sum(
+            true_ranges[-period:]
+        ) / period
+    )
 
 
 def print_market_data(name):
     data = timeframes[name]
 
-    candles = list(data["candles"])
+    candles = list(
+        data["candles"]
+    )
 
     closes = [
         candle["close"]
@@ -175,7 +192,11 @@ def print_market_data(name):
     print("##########################################")
     print(name, "MARKET DATA")
     print("##########################################")
-    print("Candles:", len(candles))
+
+    print(
+        "Candles:",
+        len(candles)
+    )
 
     if candles:
         print(
@@ -183,9 +204,20 @@ def print_market_data(name):
             candles[-1]["close"]
         )
 
-    print("EMA20:", ema20)
-    print("EMA50:", ema50)
-    print("ATR14:", atr14)
+    print(
+        "EMA20:",
+        ema20
+    )
+
+    print(
+        "EMA50:",
+        ema50
+    )
+
+    print(
+        "ATR14:",
+        atr14
+    )
 
     print("##########################################")
 
@@ -207,18 +239,44 @@ def save_candle(name):
         "close": data["close"],
     }
 
-    data["candles"].append(candle)
+    data["candles"].append(
+        candle
+    )
 
     print("")
     print("==========================================")
     print(name, "CANDLE SAVED")
     print("==========================================")
-    print("Time:", candle["time"])
-    print("Open:", candle["open"])
-    print("High:", candle["high"])
-    print("Low:", candle["low"])
-    print("Close:", candle["close"])
-    print("Stored candles:", len(data["candles"]))
+
+    print(
+        "Time:",
+        candle["time"]
+    )
+
+    print(
+        "Open:",
+        candle["open"]
+    )
+
+    print(
+        "High:",
+        candle["high"]
+    )
+
+    print(
+        "Low:",
+        candle["low"]
+    )
+
+    print(
+        "Close:",
+        candle["close"]
+    )
+
+    print(
+        "Stored candles:",
+        len(data["candles"])
+    )
 
 
 def update_timeframe(name, price, dt):
@@ -245,6 +303,7 @@ def update_timeframe(name, price, dt):
 
     if data["current"] is None:
         data["current"] = period_time
+
         data["open"] = price
         data["high"] = price
         data["low"] = price
@@ -252,14 +311,24 @@ def update_timeframe(name, price, dt):
 
         print("")
         print("------------------------------------------")
-        print(name, "CANDLE STARTED")
-        print("Time:", period_time)
-        print("Open:", price)
+        print(
+            name,
+            "CANDLE STARTED"
+        )
+        print(
+            "Time:",
+            period_time
+        )
+        print(
+            "Open:",
+            price
+        )
         print("------------------------------------------")
 
         return
 
     if period_time == data["current"]:
+
         if price > data["high"]:
             data["high"] = price
 
@@ -273,6 +342,7 @@ def update_timeframe(name, price, dt):
     save_candle(name)
 
     data["current"] = period_time
+
     data["open"] = price
     data["high"] = price
     data["low"] = price
@@ -280,9 +350,18 @@ def update_timeframe(name, price, dt):
 
     print("")
     print("------------------------------------------")
-    print(name, "NEW CANDLE")
-    print("Time:", period_time)
-    print("Open:", price)
+    print(
+        name,
+        "NEW CANDLE"
+    )
+    print(
+        "Time:",
+        period_time
+    )
+    print(
+        "Open:",
+        price
+    )
     print("------------------------------------------")
 
     print_market_data(name)
@@ -334,7 +413,9 @@ def process_price(price, timestamp):
         print("==========================================")
         print("TIMEFRAME ERROR")
         print("==========================================")
-        print(repr(e))
+        print(
+            repr(e)
+        )
 
 
 def connected(client):
@@ -348,11 +429,17 @@ def connected(client):
     request.clientId = CLIENT_ID
     request.clientSecret = CLIENT_SECRET
 
-    print("Authorizing application...")
+    print(
+        "Authorizing application..."
+    )
 
-    deferred = client.send(request)
+    deferred = client.send(
+        request
+    )
 
-    deferred.addErrback(on_error)
+    deferred.addErrback(
+        on_error
+    )
 
 
 def get_accounts():
@@ -361,11 +448,17 @@ def get_accounts():
     request.accessToken = ACCESS_TOKEN
 
     print("")
-    print("Requesting authorized accounts...")
+    print(
+        "Requesting authorized accounts..."
+    )
 
-    deferred = client.send(request)
+    deferred = client.send(
+        request
+    )
 
-    deferred.addErrback(on_error)
+    deferred.addErrback(
+        on_error
+    )
 
 
 def authorize_account():
@@ -378,12 +471,22 @@ def authorize_account():
     request.accessToken = ACCESS_TOKEN
 
     print("")
-    print("Authorizing trading account...")
-    print("Account ID:", account_id)
+    print(
+        "Authorizing trading account..."
+    )
 
-    deferred = client.send(request)
+    print(
+        "Account ID:",
+        account_id
+    )
 
-    deferred.addErrback(on_error)
+    deferred = client.send(
+        request
+    )
+
+    deferred.addErrback(
+        on_error
+    )
 
 
 def request_symbols():
@@ -394,11 +497,17 @@ def request_symbols():
     )
 
     print("")
-    print("Requesting symbols...")
+    print(
+        "Requesting symbols..."
+    )
 
-    deferred = client.send(request)
+    deferred = client.send(
+        request
+    )
 
-    deferred.addErrback(on_error)
+    deferred.addErrback(
+        on_error
+    )
 
 
 def request_historical_candles():
@@ -461,15 +570,20 @@ def request_next_history():
         "100 candles"
     )
 
-    deferred = client.send(request)
+    deferred = client.send(
+        request
+    )
 
-    deferred.addErrback(on_error)
+    deferred.addErrback(
+        on_error
+    )
 
 
 def decode_trendbar(bar):
     try:
         low = (
-            float(bar.low) / 100000
+            float(bar.low)
+            / 100000
         )
 
         open_price = (
@@ -518,8 +632,12 @@ def decode_trendbar(bar):
 
     except Exception as e:
         print("")
-        print("TREND BAR DECODE ERROR")
-        print(repr(e))
+        print(
+            "TREND BAR DECODE ERROR"
+        )
+        print(
+            repr(e)
+        )
 
         return None
 
@@ -533,10 +651,14 @@ def store_historical_candles(
     candles = []
 
     for bar in trendbars:
-        candle = decode_trendbar(bar)
+        candle = decode_trendbar(
+            bar
+        )
 
         if candle is not None:
-            candles.append(candle)
+            candles.append(
+                candle
+            )
 
     candles.sort(
         key=lambda x: x["time"]
@@ -545,11 +667,16 @@ def store_historical_candles(
     data["candles"].clear()
 
     for candle in candles[-MAX_CANDLES:]:
-        data["candles"].append(candle)
+        data["candles"].append(
+            candle
+        )
 
     print("")
     print("==========================================")
-    print(name, "HISTORICAL DATA READY")
+    print(
+        name,
+        "HISTORICAL DATA READY"
+    )
     print("==========================================")
 
     print(
@@ -568,7 +695,9 @@ def store_historical_candles(
             data["candles"][-1]["time"]
         )
 
-    print_market_data(name)
+    print_market_data(
+        name
+    )
     def subscribe_eurusd():
     request = ProtoOASubscribeSpotsReq()
 
@@ -585,9 +714,13 @@ def store_historical_candles(
     print("SUBSCRIBING TO EUR/USD LIVE PRICES")
     print("==========================================")
 
-    deferred = client.send(request)
+    deferred = client.send(
+        request
+    )
 
-    deferred.addErrback(on_error)
+    deferred.addErrback(
+        on_error
+    )
 
 
 def on_message(client, message):
@@ -602,22 +735,31 @@ def on_message(client, message):
             ProtoOAApplicationAuthRes().payloadType
         ):
             print("")
-            print("APPLICATION AUTHORIZED")
+            print(
+                "APPLICATION AUTHORIZED"
+            )
+
             get_accounts()
 
         elif (
             payload_type ==
             ProtoOAGetAccountListByAccessTokenRes().payloadType
         ):
-            payload = Protobuf.extract(message)
+            payload = Protobuf.extract(
+                message
+            )
 
             print("")
-            print("AUTHORIZED ACCOUNTS")
+            print(
+                "AUTHORIZED ACCOUNTS"
+            )
 
             if len(
                 payload.ctidTraderAccount
             ) == 0:
-                print("NO ACCOUNTS FOUND")
+                print(
+                    "NO ACCOUNTS FOUND"
+                )
                 return
 
             for account in (
@@ -641,12 +783,22 @@ def on_message(client, message):
         ):
             print("")
             print("==========================================")
-            print("ACCOUNT AUTHORIZED")
-            print("Account ID:", account_id)
+            print(
+                "ACCOUNT AUTHORIZED"
+            )
+            print(
+                "Account ID:",
+                account_id
+            )
             print("==========================================")
 
-            print("CTRADER CONNECTION SUCCESS")
-            print("DEMO ACCOUNT READY")
+            print(
+                "CTRADER CONNECTION SUCCESS"
+            )
+
+            print(
+                "DEMO ACCOUNT READY"
+            )
 
             request_symbols()
 
@@ -654,15 +806,21 @@ def on_message(client, message):
             payload_type ==
             ProtoOASymbolsListRes().payloadType
         ):
-            payload = Protobuf.extract(message)
+            payload = Protobuf.extract(
+                message
+            )
 
             print("")
-            print("SYMBOL LIST RECEIVED")
+            print(
+                "SYMBOL LIST RECEIVED"
+            )
 
             eurusd_symbol_id = None
 
             for symbol in payload.symbol:
-                symbol_name = symbol.symbolName
+                symbol_name = (
+                    symbol.symbolName
+                )
 
                 normalized = (
                     symbol_name.upper()
@@ -672,11 +830,22 @@ def on_message(client, message):
                     .replace(" ", "")
                 )
 
-                if normalized.startswith("EURUSD"):
-                    eurusd_symbol_id = symbol.symbolId
+                if normalized.startswith(
+                    "EURUSD"
+                ):
+                    eurusd_symbol_id = (
+                        symbol.symbolId
+                    )
 
-                    print("EUR/USD FOUND")
-                    print("Symbol:", symbol_name)
+                    print(
+                        "EUR/USD FOUND"
+                    )
+
+                    print(
+                        "Symbol:",
+                        symbol_name
+                    )
+
                     print(
                         "Symbol ID:",
                         eurusd_symbol_id
@@ -684,8 +853,13 @@ def on_message(client, message):
 
                     break
 
-            if eurusd_symbol_id is None:
-                print("EUR/USD NOT FOUND")
+            if (
+                eurusd_symbol_id
+                is None
+            ):
+                print(
+                    "EUR/USD NOT FOUND"
+                )
                 return
 
             request_historical_candles()
@@ -694,15 +868,23 @@ def on_message(client, message):
             payload_type ==
             ProtoOAGetTrendbarsRes().payloadType
         ):
-            payload = Protobuf.extract(message)
+            payload = Protobuf.extract(
+                message
+            )
 
-            if len(pending_history) == 3:
+            if len(
+                pending_history
+            ) == 3:
                 name = "1M"
 
-            elif len(pending_history) == 2:
+            elif len(
+                pending_history
+            ) == 2:
                 name = "5M"
 
-            elif len(pending_history) == 1:
+            elif len(
+                pending_history
+            ) == 1:
                 name = "15M"
 
             else:
@@ -710,14 +892,21 @@ def on_message(client, message):
 
             print("")
             print("==========================================")
-            print("HISTORICAL CANDLES RECEIVED")
+            print(
+                "HISTORICAL CANDLES RECEIVED"
+            )
             print("==========================================")
 
-            print("Timeframe:", name)
+            print(
+                "Timeframe:",
+                name
+            )
 
             print(
                 "Candles received:",
-                len(payload.trendbar)
+                len(
+                    payload.trendbar
+                )
             )
 
             store_historical_candles(
@@ -731,22 +920,39 @@ def on_message(client, message):
             payload_type ==
             ProtoOASpotEvent().payloadType
         ):
-            payload = Protobuf.extract(message)
+            payload = Protobuf.extract(
+                message
+            )
 
             bid = None
             ask = None
 
-            if payload.HasField("bid"):
-                bid = payload.bid / 100000
+            if payload.HasField(
+                "bid"
+            ):
+                bid = (
+                    payload.bid /
+                    100000
+                )
 
-            if payload.HasField("ask"):
-                ask = payload.ask / 100000
+            if payload.HasField(
+                "ask"
+            ):
+                ask = (
+                    payload.ask /
+                    100000
+                )
 
-            if payload.HasField("timestamp"):
-                timestamp = payload.timestamp
+            if payload.HasField(
+                "timestamp"
+            ):
+                timestamp = (
+                    payload.timestamp
+                )
             else:
                 timestamp = int(
-                    time.time() * 1000
+                    time.time() *
+                    1000
                 )
 
             if (
@@ -770,19 +976,38 @@ def on_message(client, message):
                 bid is not None
                 and ask is not None
             ):
-                spread = ask - bid
+                spread = (
+                    ask - bid
+                )
             else:
                 spread = None
 
             print("")
             print("==========================================")
-            print("SPOT EVENT RECEIVED")
+            print(
+                "SPOT EVENT RECEIVED"
+            )
             print("==========================================")
 
-            print("LIVE PRICE:", price)
-            print("Bid:", bid)
-            print("Ask:", ask)
-            print("Spread:", spread)
+            print(
+                "LIVE PRICE:",
+                price
+            )
+
+            print(
+                "Bid:",
+                bid
+            )
+
+            print(
+                "Ask:",
+                ask
+            )
+
+            print(
+                "Spread:",
+                spread
+            )
 
             process_price(
                 price,
@@ -799,25 +1024,41 @@ def on_message(client, message):
             payload_type ==
             ProtoErrorRes().payloadType
         ):
-            payload = Protobuf.extract(message)
+            payload = Protobuf.extract(
+                message
+            )
 
             print("")
-            print("CTRADER ERROR")
-            print(payload)
+            print(
+                "CTRADER ERROR"
+            )
+
+            print(
+                payload
+            )
 
     except Exception as e:
         print("")
         print("==========================================")
-        print("MESSAGE HANDLER ERROR")
+        print(
+            "MESSAGE HANDLER ERROR"
+        )
         print("==========================================")
-        print(repr(e))
+        print(
+            repr(e)
+        )
 
 
 def disconnected(client, reason):
     print("")
     print("==========================================")
-    print("DISCONNECTED FROM CTRADER")
-    print("Reason:", reason)
+    print(
+        "DISCONNECTED FROM CTRADER"
+    )
+    print(
+        "Reason:",
+        reason
+    )
     print("==========================================")
 
 
@@ -838,7 +1079,9 @@ print("==========================================")
 print("AYMAN TRADER")
 print("==========================================")
 
-print("Starting cTrader DEMO connection...")
+print(
+    "Starting cTrader DEMO connection..."
+)
 
 client.startService()
 
