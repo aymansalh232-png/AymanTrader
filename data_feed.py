@@ -70,7 +70,8 @@ client = Client(
 # CONNECTED
 # =========================================================
 
-def connected():
+def connected(client):
+
     print("")
     print("==========================================")
     print("CONNECTED TO CTRADER DEMO")
@@ -155,7 +156,11 @@ def subscribe_eurusd():
     request = ProtoOASubscribeSpotsReq()
 
     request.ctidTraderAccountId = int(account_id)
-    request.symbolId.append(int(eurusd_symbol_id))
+
+    request.symbolId.append(
+        int(eurusd_symbol_id)
+    )
+
     request.subscribeToSpotTimestamp = True
 
     print("")
@@ -170,7 +175,7 @@ def subscribe_eurusd():
 
 
 # =========================================================
-# PROCESS PRICE
+# PROCESS 1M CANDLE
 # =========================================================
 
 def process_price(price, timestamp):
@@ -183,20 +188,27 @@ def process_price(price, timestamp):
 
     try:
 
-        # -----------------------------------------
-        # CONVERT TIMESTAMP
-        # -----------------------------------------
+        # -------------------------------------------------
+        # TIMESTAMP
+        # -------------------------------------------------
 
         if timestamp:
-            dt = datetime.fromtimestamp(timestamp / 1000)
+
+            dt = datetime.fromtimestamp(
+                timestamp / 1000
+            )
+
         else:
+
             dt = datetime.now()
 
-        minute_key = dt.strftime("%Y-%m-%d %H:%M")
+        minute_key = dt.strftime(
+            "%Y-%m-%d %H:%M"
+        )
 
-        # -----------------------------------------
+        # -------------------------------------------------
         # FIRST CANDLE
-        # -----------------------------------------
+        # -------------------------------------------------
 
         if current_minute is None:
 
@@ -219,21 +231,23 @@ def process_price(price, timestamp):
 
             return
 
-        # -----------------------------------------
+        # -------------------------------------------------
         # SAME MINUTE
-        # -----------------------------------------
+        # -------------------------------------------------
 
         if minute_key == current_minute:
 
-            candle_high = max(candle_high, price)
+            if price > candle_high:
+                candle_high = price
 
-            candle_low = min(candle_low, price)
+            if price < candle_low:
+                candle_low = price
 
             candle_close = price
 
-        # -----------------------------------------
+        # -------------------------------------------------
         # NEW MINUTE
-        # -----------------------------------------
+        # -------------------------------------------------
 
         else:
 
@@ -257,17 +271,20 @@ def process_price(price, timestamp):
             candle_close = price
 
             print("")
+            print("==========================================")
             print("1M CANDLE STARTED")
             print("Time:", current_minute)
             print("Open:", candle_open)
+            print("==========================================")
+
 
     except Exception as e:
 
         print("")
         print("==========================================")
         print("CANDLE ERROR")
-        print(repr(e))
         print("==========================================")
+        print(repr(e))
 
 
 # =========================================================
@@ -284,13 +301,19 @@ def on_message(client, message):
         payload_type = message.payloadType
 
         print("")
-        print("MESSAGE RECEIVED | payloadType:", payload_type)
+        print(
+            "MESSAGE RECEIVED | payloadType:",
+            payload_type
+        )
 
         # =================================================
         # APPLICATION AUTH
         # =================================================
 
-        if payload_type == ProtoOAApplicationAuthRes().payloadType:
+        if (
+            payload_type
+            == ProtoOAApplicationAuthRes().payloadType
+        ):
 
             print("")
             print("==========================================")
@@ -303,7 +326,10 @@ def on_message(client, message):
         # ACCOUNT LIST
         # =================================================
 
-        elif payload_type == ProtoOAGetAccountListByAccessTokenRes().payloadType:
+        elif (
+            payload_type
+            == ProtoOAGetAccountListByAccessTokenRes().payloadType
+        ):
 
             payload = Protobuf.extract(message)
 
@@ -319,9 +345,15 @@ def on_message(client, message):
 
             for account in payload.ctidTraderAccount:
 
-                print("Account ID:", account.ctidTraderAccountId)
+                print(
+                    "Account ID:",
+                    account.ctidTraderAccountId
+                )
 
-            account_id = payload.ctidTraderAccount[0].ctidTraderAccountId
+            account_id = (
+                payload.ctidTraderAccount[0]
+                .ctidTraderAccountId
+            )
 
             authorize_account()
 
@@ -329,7 +361,10 @@ def on_message(client, message):
         # ACCOUNT AUTH
         # =================================================
 
-        elif payload_type == ProtoOAAccountAuthRes().payloadType:
+        elif (
+            payload_type
+            == ProtoOAAccountAuthRes().payloadType
+        ):
 
             print("")
             print("==========================================")
@@ -347,7 +382,10 @@ def on_message(client, message):
         # SYMBOL LIST
         # =================================================
 
-        elif payload_type == ProtoOASymbolsListRes().payloadType:
+        elif (
+            payload_type
+            == ProtoOASymbolsListRes().payloadType
+        ):
 
             payload = Protobuf.extract(message)
 
@@ -379,7 +417,9 @@ def on_message(client, message):
 
                 if normalized.startswith("EURUSD"):
 
-                    eurusd_symbol_id = symbol.symbolId
+                    eurusd_symbol_id = (
+                        symbol.symbolId
+                    )
 
             if eurusd_symbol_id is None:
 
@@ -400,7 +440,10 @@ def on_message(client, message):
         # SPOT EVENT
         # =================================================
 
-        elif payload_type == ProtoOASpotEvent().payloadType:
+        elif (
+            payload_type
+            == ProtoOASpotEvent().payloadType
+        ):
 
             payload = Protobuf.extract(message)
 
@@ -412,45 +455,59 @@ def on_message(client, message):
             bid = None
             ask = None
 
-            # ---------------------------------------------
+            # ------------------------------------------------
             # BID
-            # ---------------------------------------------
+            # ------------------------------------------------
 
             if payload.HasField("bid"):
 
                 bid = payload.bid / 100000
 
-                print("Raw Bid:", payload.bid)
+                print(
+                    "Raw Bid:",
+                    payload.bid
+                )
 
-            # ---------------------------------------------
+            # ------------------------------------------------
             # ASK
-            # ---------------------------------------------
+            # ------------------------------------------------
 
             if payload.HasField("ask"):
 
                 ask = payload.ask / 100000
 
-                print("Raw Ask:", payload.ask)
+                print(
+                    "Raw Ask:",
+                    payload.ask
+                )
 
-            # ---------------------------------------------
+            # ------------------------------------------------
             # TIMESTAMP
-            # ---------------------------------------------
+            # ------------------------------------------------
 
             if payload.HasField("timestamp"):
 
                 timestamp = payload.timestamp
 
-                print("Raw Timestamp:", timestamp)
+                print(
+                    "Raw Timestamp:",
+                    timestamp
+                )
 
             else:
 
-                timestamp = int(time.time() * 1000)
+                timestamp = int(
+                    time.time() * 1000
+                )
 
-            # ---------------------------------------------
+            # ------------------------------------------------
             # PRICE
-            # ---------------------------------------------
+            # ------------------------------------------------
 
-            if bid is not None and ask is not None:
+            if (
+                bid is not None
+                and ask is not None
+            ):
 
                 price = (bid + ask) / 2
 
@@ -468,11 +525,14 @@ def on_message(client, message):
 
                 return
 
-            # ---------------------------------------------
+            # ------------------------------------------------
             # SPREAD
-            # ---------------------------------------------
+            # ------------------------------------------------
 
-            if bid is not None and ask is not None:
+            if (
+                bid is not None
+                and ask is not None
+            ):
 
                 spread = ask - bid
 
@@ -487,9 +547,9 @@ def on_message(client, message):
             print("Spread:", spread)
             print("Timestamp:", timestamp)
 
-            # ---------------------------------------------
-            # PROCESS 1M CANDLE
-            # ---------------------------------------------
+            # ------------------------------------------------
+            # BUILD 1M CANDLE
+            # ------------------------------------------------
 
             process_price(
                 price,
@@ -500,7 +560,10 @@ def on_message(client, message):
         # HEARTBEAT
         # =================================================
 
-        elif payload_type == ProtoHeartbeatEvent().payloadType:
+        elif (
+            payload_type
+            == ProtoHeartbeatEvent().payloadType
+        ):
 
             print("HEARTBEAT RECEIVED")
 
@@ -508,7 +571,10 @@ def on_message(client, message):
         # ERROR
         # =================================================
 
-        elif payload_type == ProtoErrorRes().payloadType:
+        elif (
+            payload_type
+            == ProtoErrorRes().payloadType
+        ):
 
             payload = Protobuf.extract(message)
 
@@ -525,7 +591,10 @@ def on_message(client, message):
 
         else:
 
-            print("OTHER MESSAGE:", payload_type)
+            print(
+                "OTHER MESSAGE:",
+                payload_type
+            )
 
     except Exception as e:
 
@@ -541,16 +610,18 @@ def on_message(client, message):
 # DISCONNECTED
 # =========================================================
 
-def disconnected():
+def disconnected(client, reason):
 
     print("")
     print("==========================================")
     print("DISCONNECTED FROM CTRADER")
     print("==========================================")
 
+    print("Reason:", reason)
+
 
 # =========================================================
-# ERROR HANDLER
+# ERROR
 # =========================================================
 
 def on_error(failure):
@@ -567,11 +638,17 @@ def on_error(failure):
 # CALLBACKS
 # =========================================================
 
-client.setConnectedCallback(connected)
+client.setConnectedCallback(
+    connected
+)
 
-client.setDisconnectedCallback(disconnected)
+client.setDisconnectedCallback(
+    disconnected
+)
 
-client.setMessageReceivedCallback(on_message)
+client.setMessageReceivedCallback(
+    on_message
+)
 
 
 # =========================================================
