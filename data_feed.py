@@ -95,8 +95,22 @@ def on_error(error):
 
     try:
         reactor.stop()
-    except:
+    except Exception:
         pass
+
+
+# =========================================================
+# DISCONNECTED
+# =========================================================
+
+def disconnected(client, reason):
+
+    print("")
+    print("==========================================")
+    print("DISCONNECTED FROM CTRADER")
+    print("==========================================")
+
+    print("Reason:", reason)
 
 
 # =========================================================
@@ -119,6 +133,7 @@ def connected(client):
     request.clientSecret = CLIENT_SECRET
 
     d = client.send(request)
+
     d.addErrback(on_error)
 
 
@@ -136,6 +151,7 @@ def get_accounts():
     request.accessToken = ACCESS_TOKEN
 
     d = client.send(request)
+
     d.addErrback(on_error)
 
 
@@ -156,6 +172,7 @@ def authorize_account():
     request.accessToken = ACCESS_TOKEN
 
     d = client.send(request)
+
     d.addErrback(on_error)
 
 
@@ -174,6 +191,7 @@ def request_symbols():
     request.includeArchivedSymbols = False
 
     d = client.send(request)
+
     d.addErrback(on_error)
 
 
@@ -206,7 +224,11 @@ def subscribe_eurusd():
     request.subscribeToSpotTimestamp = True
 
     d = client.send(request)
+
     d.addErrback(on_error)
+
+    print("")
+    print("SUBSCRIBE REQUEST SENT")
 
 
 # =========================================================
@@ -224,12 +246,19 @@ def process_price(price, timestamp):
 
 
     # -----------------------------------------------------
-    # CONVERT TIMESTAMP
+    # TIMESTAMP
     # -----------------------------------------------------
 
-    dt = datetime.fromtimestamp(
-        timestamp / 1000
-    )
+    if timestamp:
+
+        dt = datetime.fromtimestamp(
+            timestamp / 1000
+        )
+
+    else:
+
+        dt = datetime.now()
+
 
     minute_key = dt.strftime(
         "%Y-%m-%d %H:%M"
@@ -249,6 +278,14 @@ def process_price(price, timestamp):
         candle_low = price
         candle_close = price
 
+        print("")
+        print("==========================================")
+        print("1M CANDLE STARTED")
+        print("==========================================")
+
+        print("Time:", current_minute)
+        print("Open:", price)
+
         return
 
 
@@ -264,7 +301,6 @@ def process_price(price, timestamp):
         print("==========================================")
 
         print("Time:", current_minute)
-
         print("Open :", candle_open)
         print("High :", candle_high)
         print("Low  :", candle_low)
@@ -277,7 +313,7 @@ def process_price(price, timestamp):
 
 
         # -------------------------------------------------
-        # START NEW CANDLE
+        # NEW CANDLE
         # -------------------------------------------------
 
         current_minute = minute_key
@@ -286,6 +322,12 @@ def process_price(price, timestamp):
         candle_high = price
         candle_low = price
         candle_close = price
+
+        print("")
+        print("NEW 1M CANDLE STARTED")
+
+        print("Time:", current_minute)
+        print("Open:", price)
 
         return
 
@@ -316,10 +358,23 @@ def on_message(client, message):
 
 
     # =====================================================
+    # DEBUG MESSAGE
+    # =====================================================
+
+    print(
+        "MESSAGE RECEIVED | payloadType:",
+        message.payloadType
+    )
+
+
+    # =====================================================
     # APPLICATION AUTH
     # =====================================================
 
-    if message.payloadType == ProtoOAApplicationAuthRes().payloadType:
+    if (
+        message.payloadType
+        == ProtoOAApplicationAuthRes().payloadType
+    ):
 
         print("")
         print("==========================================")
@@ -338,7 +393,10 @@ def on_message(client, message):
     # ACCOUNT LIST
     # =====================================================
 
-    if message.payloadType == ProtoOAGetAccountListByAccessTokenRes().payloadType:
+    if (
+        message.payloadType
+        == ProtoOAGetAccountListByAccessTokenRes().payloadType
+    ):
 
         print("")
         print("==========================================")
@@ -374,7 +432,10 @@ def on_message(client, message):
     # ACCOUNT AUTH
     # =====================================================
 
-    if message.payloadType == ProtoOAAccountAuthRes().payloadType:
+    if (
+        message.payloadType
+        == ProtoOAAccountAuthRes().payloadType
+    ):
 
         print("")
         print("==========================================")
@@ -401,12 +462,22 @@ def on_message(client, message):
     # SYMBOL LIST
     # =====================================================
 
-    if message.payloadType == ProtoOASymbolsListRes().payloadType:
+    if (
+        message.payloadType
+        == ProtoOASymbolsListRes().payloadType
+    ):
 
         print("")
-        print("Searching for EUR/USD...")
+        print("==========================================")
+        print("SYMBOL LIST RECEIVED")
+        print("==========================================")
 
         symbols = payload.symbol
+
+        print(
+            "Total symbols:",
+            len(symbols)
+        )
 
         found = False
 
@@ -421,28 +492,37 @@ def on_message(client, message):
 
                 name = symbol.symbolName
 
-            if hasattr(
-                symbol,
-                "description"
+            if (
+                not name
+                and hasattr(
+                    symbol,
+                    "description"
+                )
             ):
 
-                if not name:
+                name = symbol.description
 
-                    name = symbol.description
 
             normalized = (
                 name
                 .upper()
                 .replace("/", "")
                 .replace("_", "")
+                .replace(" ", "")
             )
 
-            if (
-                normalized == "EURUSD"
-                or normalized.startswith("EURUSD")
-            ):
 
-                eurusd_symbol_id = symbol.symbolId
+            if normalized.startswith("EURUSD"):
+
+                print("")
+                print("EUR/USD MATCH FOUND")
+
+                print("Name:", name)
+                print("Symbol ID:", symbol.symbolId)
+
+                eurusd_symbol_id = (
+                    symbol.symbolId
+                )
 
                 found = True
 
@@ -452,7 +532,36 @@ def on_message(client, message):
         if not found:
 
             print("")
+            print("==========================================")
             print("EUR/USD WAS NOT FOUND")
+            print("==========================================")
+
+            print("")
+            print("First available symbols:")
+
+            count = 0
+
+            for symbol in symbols:
+
+                name = ""
+
+                if hasattr(
+                    symbol,
+                    "symbolName"
+                ):
+
+                    name = symbol.symbolName
+
+                print(
+                    name,
+                    "| ID:",
+                    symbol.symbolId
+                )
+
+                count += 1
+
+                if count >= 30:
+                    break
 
             reactor.stop()
 
@@ -471,7 +580,36 @@ def on_message(client, message):
     # SPOT EVENT
     # =====================================================
 
-    if message.payloadType == ProtoOASpotEvent().payloadType:
+    if (
+        message.payloadType
+        == ProtoOASpotEvent().payloadType
+    ):
+
+        print("")
+        print("==========================================")
+        print("SPOT EVENT RECEIVED")
+        print("==========================================")
+
+        print(
+            "Symbol ID:",
+            payload.symbolId
+        )
+
+        print(
+            "Raw Bid:",
+            payload.bid
+        )
+
+        print(
+            "Raw Ask:",
+            payload.ask
+        )
+
+        print(
+            "Raw Timestamp:",
+            payload.timestamp
+        )
+
 
         bid = None
         ask = None
@@ -479,22 +617,24 @@ def on_message(client, message):
 
         if payload.HasField("bid"):
 
-            bid = payload.bid / 100000
+            bid = (
+                payload.bid / 100000
+            )
 
 
         if payload.HasField("ask"):
 
-            ask = payload.ask / 100000
+            ask = (
+                payload.ask / 100000
+            )
 
 
         if bid is None:
 
+            print("No BID in this event")
+
             return
 
-
-        # -------------------------------------------------
-        # MID PRICE
-        # -------------------------------------------------
 
         if ask is not None:
 
@@ -516,8 +656,31 @@ def on_message(client, message):
             )
 
 
+        print("")
+        print("LIVE PRICE:", price)
+
+        if bid is not None:
+
+            print("Bid:", bid)
+
+        if ask is not None:
+
+            print("Ask:", ask)
+
+
+        if (
+            bid is not None
+            and ask is not None
+        ):
+
+            print(
+                "Spread:",
+                ask - bid
+            )
+
+
         # -------------------------------------------------
-        # PROCESS CANDLE
+        # BUILD 1M CANDLE
         # -------------------------------------------------
 
         process_price(
@@ -532,7 +695,10 @@ def on_message(client, message):
     # HEARTBEAT
     # =====================================================
 
-    if message.payloadType == ProtoHeartbeatEvent().payloadType:
+    if (
+        message.payloadType
+        == ProtoHeartbeatEvent().payloadType
+    ):
 
         return
 
@@ -541,7 +707,10 @@ def on_message(client, message):
     # ERROR
     # =====================================================
 
-    if message.payloadType == ProtoErrorRes().payloadType:
+    if (
+        message.payloadType
+        == ProtoErrorRes().payloadType
+    ):
 
         print("")
         print("==========================================")
@@ -564,20 +733,6 @@ def on_message(client, message):
             )
 
         return
-
-
-# =========================================================
-# DISCONNECTED
-# =========================================================
-
-def disconnected(client, reason):
-
-    print("")
-    print("==========================================")
-    print("DISCONNECTED FROM CTRADER")
-    print("==========================================")
-
-    print("Reason:", reason)
 
 
 # =========================================================
@@ -606,7 +761,12 @@ print("==========================================")
 print("AYMAN TRADER")
 print("==========================================")
 
+print("")
 print("Starting cTrader DEMO connection...")
+
+print("")
+print("Host:", HOST)
+print("Port:", PORT)
 
 print("")
 
