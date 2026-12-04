@@ -1,0 +1,9 @@
+ctrader-open-api
+twisted
+protobuf
+requests
+numpy
+pandas
+scipy
+statsmodels
+arch
