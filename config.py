@@ -3,7 +3,7 @@ import os
 # ------------------------------------------------------------------
 # Symbol / prices
 # ------------------------------------------------------------------
-SYMBOL_NAME = "BTCUSD"          # name of the symbol on your cTrader broker
+SYMBOL_NAME = "BITCOIN"          # name of the symbol on your cTrader broker
 SYMBOL_LABEL = "BTC/USD"        # shown in Telegram messages
 SYMBOL_ID_FALLBACK = None       # set a number only if the name lookup fails and you know the ID
 PRICE_SCALE = 100000.0          # cTrader sends prices as integers (price * 100000)
